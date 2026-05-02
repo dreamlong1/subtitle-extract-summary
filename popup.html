@@ -1,91 +1,297 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>字幕提取器</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="popup.css">
 </head>
-
 <body>
-    <div class="container">
-        <!-- Absolute Settings Icon -->
-        <div class="settings-icon" id="settings-btn" title="Open Settings">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"></circle>
-                <path
-                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
-                </path>
-            </svg>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="app-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                </div>
+                <span class="app-title">字幕提取器</span>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn theme-toggle" id="theme-toggle" title="切换主题">
+                    <svg class="theme-icon light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="theme-icon dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+                <button class="icon-btn settings-btn" id="settings-btn" title="打开设置">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Status Bar -->
+        <div class="status-bar" id="status-bar">
+            <div class="status-indicator" id="status-indicator"></div>
+            <span class="status-text" id="status-text">检测字幕中...</span>
         </div>
 
-        <!-- Status Header (Centered) -->
-        <div id="status-header" class="status-header status-waiting">
-            Detecting subtitles...
+        <!-- Main Content -->
+        <main class="main-content" id="main-content">
+            <!-- Empty State -->
+            <div class="empty-state" id="empty-state" style="display: none;">
+                <div class="empty-icon">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                </div>
+                <h3 class="empty-title">暂未检测到字幕</h3>
+                <p class="empty-desc">请在支持的视频页面（如 Bilibili、YouTube）上使用本插件。确保视频已加载且包含字幕。</p>
+            </div>
+
+            <!-- Loading State -->
+            <div class="loading-state" id="loading-state" style="display: none;">
+                <div class="spinner"></div>
+                <p class="loading-text">加载中...</p>
+            </div>
+
+            <!-- Content Area (shown when subtitles found) -->
+            <div class="content-area" id="content-area" style="display: none;">
+                <!-- Subtitle Selector -->
+                <div class="section subtitle-selector">
+                    <div class="section-header">
+                        <span class="section-title">选择字幕</span>
+                    </div>
+                    <div class="custom-select" id="subtitle-select">
+                        <div class="select-trigger" id="select-trigger">
+                            <span class="select-value" id="select-value">请选择字幕</span>
+                            <svg class="select-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </div>
+                        <div class="select-dropdown" id="select-dropdown">
+                            <!-- Options will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subtitle Content Section -->
+                <div class="section subtitle-content-section">
+                    <div class="section-header">
+                        <span class="section-title">字幕内容</span>
+                        <div class="section-actions">
+                            <div class="search-box">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                                <input type="text" class="search-input" id="subtitle-search" placeholder="搜索关键词...">
+                                <button class="search-clear" id="search-clear" style="display: none;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                            <button class="text-btn select-all-btn" id="select-all-btn">全选</button>
+                            <button class="icon-btn copy-btn" id="copy-subtitle-btn" title="复制字幕">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="subtitle-content-wrapper">
+                        <div class="subtitle-content" id="subtitle-content">
+                            <!-- Subtitle text will be inserted here -->
+                        </div>
+                        <div class="search-no-results" id="search-no-results" style="display: none;">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <p>未找到匹配的关键词</p>
+                        </div>
+                    </div>
+                    <div class="subtitle-meta" id="subtitle-meta" style="display: none;">
+                        <span class="meta-item">共 <span id="subtitle-count">0</span> 条字幕</span>
+                        <span class="meta-item">约 <span id="subtitle-char-count">0</span> 字</span>
+                        <span class="meta-item highlight-count" id="highlight-count" style="display: none;">找到 <span id="match-count">0</span> 处匹配</span>
+                    </div>
+                </div>
+
+                <!-- AI Summary Section -->
+                <div class="section ai-summary-section">
+                    <div class="section-header">
+                        <span class="section-title">AI 总结</span>
+                        <div class="summary-options">
+                            <select class="small-select" id="summary-length">
+                                <option value="short">简短</option>
+                                <option value="medium" selected>中等</option>
+                                <option value="long">详细</option>
+                            </select>
+                            <select class="small-select" id="summary-style">
+                                <option value="structured">结构化</option>
+                                <option value="bullet">要点列表</option>
+                                <option value="narrative">叙事式</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Summary Status Steps -->
+                    <div class="summary-status" id="summary-status" style="display: none;">
+                        <div class="status-step" id="step-1">
+                            <div class="step-icon">
+                                <span class="step-dot"></span>
+                            </div>
+                            <div class="step-info">
+                                <span class="step-text">发送请求中...</span>
+                            </div>
+                        </div>
+                        <div class="status-step" id="step-2">
+                            <div class="step-icon">
+                                <span class="step-dot"></span>
+                            </div>
+                            <div class="step-info">
+                                <span class="step-text">等待响应...</span>
+                            </div>
+                        </div>
+                        <div class="status-step" id="step-3">
+                            <div class="step-icon">
+                                <span class="step-dot"></span>
+                            </div>
+                            <div class="step-info">
+                                <span class="step-text">输出内容...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Result -->
+                    <div class="summary-result-wrapper" id="summary-result-wrapper" style="display: none;">
+                        <div class="summary-result markdown-content" id="summary-result">
+                            <!-- Summary will be inserted here -->
+                        </div>
+                    </div>
+
+                    <!-- Summary Error -->
+                    <div class="summary-error" id="summary-error" style="display: none;">
+                        <div class="error-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                        </div>
+                        <span class="error-text" id="error-text">发生错误</span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="summarize-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                            <path d="M2 2l7.586 7.586"></path>
+                            <circle cx="11" cy="11" r="2"></circle>
+                        </svg>
+                        AI 总结
+                    </button>
+                    <div class="download-group">
+                        <button class="btn btn-secondary" id="download-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            下载
+                        </button>
+                        <div class="format-dropdown" id="format-dropdown">
+                            <div class="format-option" data-format="srt">
+                                <span class="format-label">SRT 格式</span>
+                                <span class="format-desc">标准字幕格式</span>
+                            </div>
+                            <div class="format-option" data-format="vtt">
+                                <span class="format-label">WebVTT 格式</span>
+                                <span class="format-desc">Web 视频字幕</span>
+                            </div>
+                            <div class="format-option" data-format="txt">
+                                <span class="format-label">TXT 纯文本</span>
+                                <span class="format-desc">仅字幕内容</span>
+                            </div>
+                            <div class="format-option" data-format="md">
+                                <span class="format-label">Markdown 格式</span>
+                                <span class="format-desc">带有时间戳</span>
+                            </div>
+                            <div class="format-option" data-format="word">
+                                <span class="format-label">Word 文档</span>
+                                <span class="format-desc">可编辑格式</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-ghost" id="copy-summary-btn" style="display: none;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        复制总结
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Toast Notification -->
+        <div class="toast" id="toast">
+            <div class="toast-content">
+                <span class="toast-icon"></span>
+                <span class="toast-text"></span>
+            </div>
         </div>
 
-        <!-- Main Content Area -->
-        <div id="main-interface" style="display: none;">
-            <div class="custom-select-wrapper">
-                <div class="custom-select">
-                    <div class="custom-select__trigger">
-                        <span>Select Subtitle</span>
-                        <div class="arrow"></div>
-                    </div>
-                    <div class="custom-options">
-                        <!-- Options injected by JS -->
-                    </div>
+        <!-- Modal Overlay -->
+        <div class="modal-overlay" id="modal-overlay" style="display: none;">
+            <div class="modal" id="modal">
+                <div class="modal-header">
+                    <span class="modal-title" id="modal-title">提示</span>
+                    <button class="icon-btn modal-close" id="modal-close">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
                 </div>
-            </div>
-
-            <div class="button-group">
-                <button id="summarize-btn">总结</button>
-                <button id="download-btn">Download</button>
-            </div>
-
-            <!-- Summary Display Area -->
-            <div id="summary-area"
-                style="display: none; margin-top: 16px; padding: 12px; background: #fff; border: 1px solid #d2d2d7; border-radius: 6px;">
-
-                <!-- Status Steps -->
-                <div id="summary-status" style="display: none; font-size: 12px; margin-bottom: 10px;">
-                    <div id="status-step-1" class="status-step"
-                        style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #888;">
-                        <span class="step-icon">○</span>
-                        <span>发送请求中...</span>
-                    </div>
-                    <div id="status-step-2" class="status-step"
-                        style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #ccc;">
-                        <span class="step-icon">○</span>
-                        <span>等待响应...</span>
-                    </div>
-                    <div id="status-step-3" class="status-step"
-                        style="display: flex; align-items: center; gap: 8px; color: #ccc;">
-                        <span class="step-icon">○</span>
-                        <span>输出内容...</span>
-                    </div>
+                <div class="modal-body" id="modal-body">
+                    <!-- Modal content -->
                 </div>
-
-                <div id="summary-result" style="display: none;">
-                    <div
-                        style="font-size: 12px; font-weight: 600; color: #1d1d1f; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
-                        <span>AI 总结</span>
-                    </div>
-                    <div id="summary-text" class="markdown-content" style="max-height: 450px; overflow-y: auto;">
-                    </div>
+                <div class="modal-footer" id="modal-footer">
+                    <button class="btn btn-secondary" id="modal-cancel">取消</button>
+                    <button class="btn btn-primary" id="modal-confirm">确认</button>
                 </div>
-                <div id="summary-error" style="display: none; color: #c62828; font-size: 12px;"></div>
             </div>
         </div>
-
-
     </div>
 
     <script src="utils.js"></script>
     <script src="chrome-api.js"></script>
     <script src="popup.js"></script>
 </body>
-
 </html>

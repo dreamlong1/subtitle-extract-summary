@@ -1,147 +1,238 @@
+/**
+ * Options 设置页面逻辑
+ * 适配新的 HTML 结构，实现所有功能
+ */
+
 document.addEventListener('DOMContentLoaded', () => {
-    // Elements
+    // ===== 元素引用 =====
+    // 主题切换
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    
+    // 导航
     const navItems = document.querySelectorAll('.nav-item');
-    const pageSettings = document.getElementById('page-settings');
-    const pageAbout = document.getElementById('page-about');
+    const pageProviders = document.getElementById('page-providers');
+    const pageTemplates = document.getElementById('page-templates');
     const pageGeneral = document.getElementById('page-general');
+    const pageBackup = document.getElementById('page-backup');
+    const pageAbout = document.getElementById('page-about');
+
+    // 服务提供商页面
+    const addProviderBtn = document.getElementById('add-provider-btn');
+    const providersList = document.getElementById('providers-list');
+    const providersListCard = document.getElementById('providers-list-card');
+    const noProvidersEmpty = document.getElementById('no-providers-empty');
+    const configEmpty = document.getElementById('config-empty');
+    const providerFormWrapper = document.getElementById('provider-form-wrapper');
+    const configEditTitle = document.getElementById('config-edit-title');
+    const providerName = document.getElementById('provider-name');
+    const apiUrl = document.getElementById('api-url');
+    const apiKey = document.getElementById('api-key');
+    const apiModel = document.getElementById('api-model');
+    const toggleKeyVisibility = document.getElementById('toggle-key-visibility');
+    const systemPrompt = document.getElementById('system-prompt');
+    const customPrompt = document.getElementById('custom-prompt');
+    const maxTokens = document.getElementById('max-tokens');
+    const maxTokensValue = document.getElementById('max-tokens-value');
+    const temperature = document.getElementById('temperature');
+    const temperatureValue = document.getElementById('temperature-value');
+    const promptCollapsible = document.getElementById('prompt-collapsible');
+    const advancedCollapsible = document.getElementById('advanced-collapsible');
+    const testConnectionBtn = document.getElementById('test-connection-btn');
+    const saveProviderBtn = document.getElementById('save-provider-btn');
+    const deleteProviderBtn = document.getElementById('delete-provider-btn');
+    const providerStatusMsg = document.getElementById('provider-status-msg');
+
+    // 提示词模板页面
+    const addTemplateBtn = document.getElementById('add-template-btn');
+    const templatesGrid = document.getElementById('templates-grid');
+
+    // 常规设置页面
+    const debugModeToggle = document.getElementById('debug-mode-toggle');
+    const autoSummarizeToggle = document.getElementById('auto-summarize-toggle');
+    const languagePriority = document.getElementById('language-priority');
+
+    // 备份与恢复页面
+    const exportBtn = document.getElementById('export-btn');
+    const importBtn = document.getElementById('import-btn');
+    const importFileInput = document.getElementById('import-file-input');
+    const resetBtn = document.getElementById('reset-btn');
+
+    // 关于页面
     const readmeContent = document.getElementById('readme-content');
 
-    // General elements
-    const optionsDebugMode = document.getElementById('options-debug-mode');
+    // Toast
+    const toast = document.getElementById('toast');
 
-    // Provider elements
-    const providerListContainer = document.getElementById('provider-list-container');
-    const addProviderBtn = document.getElementById('add-provider-btn');
-    const configPanel = document.getElementById('config-panel');
-    const emptyState = document.getElementById('empty-state');
-    const configForm = document.getElementById('config-form');
-    const configTitle = document.getElementById('config-title');
+    // 模板编辑弹窗
+    const templateModalOverlay = document.getElementById('template-modal-overlay');
+    const templateModalTitle = document.getElementById('template-modal-title');
+    const templateNameInput = document.getElementById('template-name-input');
+    const templateSystemInput = document.getElementById('template-system-input');
+    const templateUserInput = document.getElementById('template-user-input');
+    const templateModalClose = document.getElementById('template-modal-close');
+    const templateModalCancel = document.getElementById('template-modal-cancel');
+    const templateModalSave = document.getElementById('template-modal-save');
 
-    // Form elements - 基础配置
-    const providerNameInput = document.getElementById('provider-name');
-    const apiUrlInput = document.getElementById('api-url');
-    const apiKeyInput = document.getElementById('api-key');
-    const apiModelInput = document.getElementById('api-model');
-    const showKeyCheckbox = document.getElementById('show-key');
-    const saveBtn = document.getElementById('save-btn');
-    const testBtn = document.getElementById('test-connection-btn');
-    const statusMsg = document.getElementById('status-msg');
+    // 确认弹窗
+    const confirmModalOverlay = document.getElementById('confirm-modal-overlay');
+    const confirmTitle = document.getElementById('confirm-title');
+    const confirmDesc = document.getElementById('confirm-desc');
+    const confirmCancel = document.getElementById('confirm-cancel');
+    const confirmConfirm = document.getElementById('confirm-confirm');
 
-    // Form elements - Prompt 设置
-    const systemPromptInput = document.getElementById('system-prompt');
-    const customPromptInput = document.getElementById('custom-prompt');
-    const promptTemplateSelector = document.getElementById('prompt-template-selector');
+    // ===== 状态变量 =====
+    let providers = [];
+    let activeProviderId = null;
+    let editingProviderId = null;
+    let templates = [];
+    let activeTemplateId = null;
+    let editingTemplateId = null;
+    let confirmCallback = null;
 
-
-    // Form elements - 高级参数
-    const maxTokensInput = document.getElementById('max-tokens');
-    const maxTokensValue = document.getElementById('max-tokens-value');
-    const temperatureInput = document.getElementById('temperature');
-    const temperatureValue = document.getElementById('temperature-value');
-
-    // Collapsible panels
-    const collapsibles = document.querySelectorAll('.collapsible');
-
-    // State
-    let providers = []; // Array of provider configs
-    let activeProviderId = null; // Currently active (selected for use)
-    let editingProviderId = null; // Currently editing
-
-    // 初始化折叠面板
-    collapsibles.forEach(panel => {
-        const header = panel.querySelector('.collapsible-header');
-        header.addEventListener('click', () => {
-            panel.classList.toggle('open');
-        });
-    });
-
-    // 初始化 range 滑块实时更新
-    maxTokensInput.addEventListener('input', () => {
-        maxTokensValue.textContent = maxTokensInput.value;
-    });
-    temperatureInput.addEventListener('input', () => {
-        temperatureValue.textContent = temperatureInput.value;
-    });
-
-    // Prompt 模板定义
-    const PROMPT_TEMPLATES = {
-        template1: {
-            system: "你是一个专业且高效的内容分析师。你的任务是阅读视频的完整字幕，并将其提炼为结构清晰、易于阅读的总结笔记。请保持客观中立，使用 Markdown 格式排版。",
-            custom: "请根据以下视频字幕，完成结构化总结：\n视频标题：{title}\n语言：{lang}\n\n请包含以下四个部分进行输出：\n1. 🎯 【一句话总结】：用 50 字以内概括视频的最核心主旨。\n2. 📝 【核心要点】：分点列出 3-5 个最重要的信息或观点（使用加粗突出关键词）。\n3. 💡 【深度解析】：简述视频中提到的关键案例、技术细节或论证过程。\n4. 思考/启示：这期视频能给我们带来什么价值或反思。\n\n字幕内容：\n{subtitle}"
+    // ===== 预设提示词模板
+    const DEFAULT_TEMPLATES = [
+        {
+            id: 'default_summary',
+            name: '结构化总结',
+            systemPrompt: '你是一个专业且高效的内容分析师。你的任务是阅读视频的完整字幕，并将其提炼为结构清晰、易于阅读的总结笔记。请保持客观中立，使用 Markdown 格式排版。',
+            userPrompt: '请根据以下视频字幕，完成结构化总结：\n视频标题：{title}\n语言：{lang}\n\n请包含以下四个部分进行输出：\n1. 🎯 【一句话总结】：用 50 字以内概括视频的最核心主旨。\n2. 📝 【核心要点】：分点列出 3-5 个最重要的信息或观点。\n3. 💡 【深度解析】：简述视频中提到的关键案例、技术细节或论证过程。\n4. 思考/启示：这期视频能给我们带来什么价值或反思。\n\n字幕内容：\n{subtitle}'
         },
-        template2: {
-            system: "你是一位顶尖的常青藤名校教授助理，擅长从长篇大论中萃取知识精髓，将其转化为高质量的学习笔记。",
-            custom: "这篇字幕来自视频《{title}》，语言为 {lang}。请阅读后为我生成一份高质量的“费曼技巧学习笔记”：\n\n1. 不要只是转述，请**重构内容的逻辑结构**，按主题分类输出。\n2. 提取出字幕中出现的所有**专有名词/核心概念**，并给出简明解释。\n3. 如果演讲者提出了某个问题，请明确写出对应的问题和解决思路。\n4. 请用清晰的 Markdown 层级标题 (H2, H3, 列表项) 进行组织编排。\n\n以下是字幕内容：\n{subtitle}"
+        {
+            id: 'default_learning',
+            name: '费曼学习笔记',
+            systemPrompt: '你是一位顶尖的常青藤名校教授助理，擅长从长篇大论中萃取知识精髓，将其转化为高质量的学习笔记。',
+            userPrompt: '这篇字幕来自视频《{title}》，语言为 {lang}。请阅读后为我生成一份高质量的"费曼技巧学习笔记"：\n\n1. 不要只是转述，请**重构内容的逻辑结构**，按主题分类输出。\n2. 提取出字幕中出现的所有**专有名词/核心概念**，并给出简明解释。\n3. 如果演讲者提出了某个问题，请明确写出对应的问题和解决思路。\n4. 请用清晰的 Markdown 层级标题进行组织编排。\n\n以下是字幕内容：\n{subtitle}'
         },
-        template3: {
-            system: "你是一位资深的记者与播客编辑，擅长捕捉多方对话中的思维火花，剔除寒暄和口水话，提炼出最有价值的 Q&A（问答）或观点碰撞。",
-            custom: "以下是视频《{title}》的字幕提取文本。这通常是一个访谈或播客节目：\n\n请你帮我整理出：\n1. 访谈的核心议题是什么？\n2. 以【Q&A问答】的形式，列出对话中抛出的核心问题，以及被采访者的详细回答观点（精简但不要遗漏关键论据）。\n3. 提炼出采访中令人印象深刻的金句（如果有的话）。\n\n对话记录：\n{subtitle}"
+        {
+            id: 'default_interview',
+            name: '访谈/Q&A 整理',
+            systemPrompt: '你是一位资深的记者与播客编辑，擅长捕捉多方对话中的思维火花，剔除寒暄和口水话，提炼出最有价值的 Q&A（问答）或观点碰撞。',
+            userPrompt: '以下是视频《{title}》的字幕提取文本。这通常是一个访谈或播客节目：\n\n请你帮我整理出：\n1. 访谈的核心议题是什么？\n2. 以【Q&A问答】的形式，列出对话中抛出的核心问题，以及被采访者的详细回答观点。\n3. 提炼出采访中令人印象深刻的金句（如果有的话）。\n\n对话记录：\n{subtitle}'
         },
-        template4: {
-            system: "你是一个无情的摘要机器，你需要用最少的字数传递最大密度的信息。",
-            custom: "请快速阅读《{title}》的字幕，并在 100 字以内告诉我：\n\n1. 这个视频到底在讲什么？\n2. 最终得出的结论是什么？\n3. 这个视频适合什么样的人看？\n\n内容：\n{subtitle}"
+        {
+            id: 'default_quick',
+            name: '快速摘要',
+            systemPrompt: '你是一个无情的摘要机器，你需要用最少的字数传递最大密度的信息。',
+            userPrompt: '请快速阅读《{title}》的字幕，并告诉我：\n\n1. 这个视频到底在讲什么？\n2. 最终得出的结论是什么？\n3. 这个视频适合什么样的人看？\n\n内容：\n{subtitle}'
         }
-    };
+    ];
 
-    // 监听模板选择
-    promptTemplateSelector.addEventListener('change', (e) => {
-        const template = PROMPT_TEMPLATES[e.target.value];
-        if (template) {
-            systemPromptInput.value = template.system;
-            customPromptInput.value = template.custom;
-
-            // 触发 input 事件以确保自动保存等逻辑如果存在的话能监听到
-            systemPromptInput.dispatchEvent(new Event('input'));
-            customPromptInput.dispatchEvent(new Event('input'));
-        }
-    });
-
-
-    // Debug Mode Logic
-    if (optionsDebugMode) {
-        chrome.storage.local.get(['debugMode'], (result) => {
-            optionsDebugMode.checked = result.debugMode || false;
-        });
-
-        optionsDebugMode.addEventListener('change', () => {
-            chrome.storage.local.set({ debugMode: optionsDebugMode.checked });
-        });
+    // ===== 主题功能 =====
+    function initTheme() {
+        const savedTheme = localStorage.getItem('subtitleTheme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
     }
 
-    // Load providers from storage
+    function toggleTheme() {
+        const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+        const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('subtitleTheme', newTheme);
+        showToast(`已切换到${newTheme === 'dark' ? '深色' : '浅色'}模式', 'success');
+    }
+
+    // ===== Toast 功能 =====
+    function showToast(message, type = 'success') {
+        const toastContent = toast.querySelector('.toast-content');
+        const toastIcon = toast.querySelector('.toast-icon');
+        const toastText = toast.querySelector('.toast-text');
+
+        let iconSvg = '';
+        if (type === 'success') {
+            iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        } else if (type === 'error') {
+            iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+        } else if (type === 'warning') {
+            iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+        }
+
+        toastIcon.innerHTML = iconSvg;
+        toastText.textContent = message;
+        toast.className = `toast ${type}`;
+
+        setTimeout(() => toast.classList.add('show'), 10);
+
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3000);
+    }
+
+    // ===== 确认弹窗 =====
+    function showConfirm(title, desc, callback) {
+        confirmTitle.textContent = title;
+        confirmDesc.textContent = desc;
+        confirmCallback = callback;
+        confirmModalOverlay.classList.add('show');
+    }
+
+    function hideConfirm() {
+        confirmModalOverlay.classList.remove('show');
+        confirmCallback = null;
+    }
+
+    // ===== 导航功能 =====
+    function switchPage(pageName) {
+        navItems.forEach(item => {
+            const isActive = item.dataset.page === pageName;
+            item.classList.toggle('active', isActive);
+        });
+
+        pageProviders.style.display = pageName === 'providers' ? 'block' : 'none';
+        pageTemplates.style.display = pageName === 'templates' ? 'block' : 'none';
+        pageGeneral.style.display = pageName === 'general' ? 'block' : 'none';
+        pageBackup.style.display = pageName === 'backup' ? 'block' : 'none';
+        pageAbout.style.display = pageName === 'about' ? 'block' : 'none';
+
+        if (pageName === 'about') {
+            loadReadme();
+        }
+    }
+
+    // ===== 加载 README =====
+    async function loadReadme() {
+        if (readmeContent.dataset.loaded) return;
+        try {
+            const response = await fetch(chrome.runtime.getURL('../README.md'));
+            const text = await response.text();
+            readmeContent.innerHTML = markdownToHtml(text);
+            readmeContent.dataset.loaded = 'true';
+        } catch (e) {
+            readmeContent.innerHTML = '<p style="color: var(--text-muted);">无法加载 README 文件</p>';
+        }
+    }
+
+    // ===== 生成唯一 ID =====
+    function generateId() {
+        return 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    // ===== 服务提供商管理 =====
     function loadProviders() {
-        chrome.storage.local.get(['aiProviders', 'activeProviderId'], (result) => {
+        chrome.storage.local.get(['aiProviders', 'activeProviderId', 'aiConfig'], (result) => {
             providers = result.aiProviders || [];
             activeProviderId = result.activeProviderId || null;
 
-            // 兼容旧版本：迁移 aiConfig 数据
-            if (providers.length === 0) {
-                chrome.storage.local.get(['aiConfig'], (oldResult) => {
-                    if (oldResult.aiConfig && oldResult.aiConfig.key) {
-                        const migrated = {
-                            id: generateId(),
-                            name: '默认配置',
-                            url: oldResult.aiConfig.url || '',
-                            key: oldResult.aiConfig.key || '',
-                            model: oldResult.aiConfig.model || '',
-                            prompt: oldResult.aiConfig.prompt || '',
-                            systemPrompt: '',
-                            maxTokens: 4000,
-                            temperature: 0.7
-                        };
-                        providers = [migrated];
-                        activeProviderId = migrated.id;
-                        saveProviders();
-                    }
-                    renderProviderList();
-                });
-            } else {
-                renderProviderList();
+            if (providers.length === 0 && result.aiConfig && result.aiConfig.key) {
+                const migrated = {
+                    id: generateId(),
+                    name: '默认配置',
+                    url: result.aiConfig.url || '',
+                    key: result.aiConfig.key || '',
+                    model: result.aiConfig.model || '',
+                    systemPrompt: '',
+                    customPrompt: result.aiConfig.prompt || '',
+                    maxTokens: 4000,
+                    temperature: 0.7
+                };
+                providers = [migrated];
+                activeProviderId = migrated.id;
+                saveProviders();
             }
+
+            renderProviderList();
         });
     }
 
-    // Save providers to storage
     function saveProviders() {
         chrome.storage.local.set({
             aiProviders: providers,
@@ -149,78 +240,97 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Generate unique ID
-    function generateId() {
-        return 'provider_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    }
-
-    // Render provider list
     function renderProviderList() {
-        providerListContainer.innerHTML = '';
+        providersList.innerHTML = '';
 
         if (providers.length === 0) {
-            emptyState.style.display = 'block';
-            configForm.style.display = 'none';
+            noProvidersEmpty.style.display = 'flex';
+            configEmpty.style.display = 'flex';
+            providerFormWrapper.style.display = 'none';
             return;
         }
+
+        noProvidersEmpty.style.display = 'none';
 
         providers.forEach(provider => {
             const item = document.createElement('div');
             item.className = 'provider-item' + (editingProviderId === provider.id ? ' selected' : '');
             item.innerHTML = `
                 <div class="provider-radio ${activeProviderId === provider.id ? 'active' : ''}" data-id="${provider.id}"></div>
-                <span class="provider-name">${provider.name || '未命名'}</span>
-                <span class="provider-delete" data-id="${provider.id}" title="删除">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </span>
+                <div class="provider-info">
+                    <div class="provider-name">${provider.name || '未命名'}</div>
+                    <div class="provider-model">${provider.model || '未设置模型'}</div>
+                </div>
             `;
 
-            // Click to edit
             item.addEventListener('click', (e) => {
-                if (e.target.closest('.provider-delete') || e.target.closest('.provider-radio')) return;
+                if (e.target.closest('.provider-radio')) return;
                 editProvider(provider.id);
             });
 
-            // Radio click to activate
             item.querySelector('.provider-radio').addEventListener('click', (e) => {
                 e.stopPropagation();
                 activateProvider(provider.id);
             });
 
-            // Delete
-            item.querySelector('.provider-delete').addEventListener('click', (e) => {
-                e.stopPropagation();
-                deleteProvider(provider.id);
-            });
-
-            providerListContainer.appendChild(item);
+            providersList.appendChild(item);
         });
 
-        // Auto-select first if none editing
         if (!editingProviderId && providers.length > 0) {
             editProvider(providers[0].id);
         }
     }
 
-    // Add new provider
-    addProviderBtn.addEventListener('click', () => {
+    function editProvider(id) {
+        editingProviderId = id;
+        const provider = providers.find(p => p.id === id);
+        if (!provider) return;
+
+        configEmpty.style.display = 'none';
+        providerFormWrapper.style.display = 'block';
+        configEditTitle.textContent = provider.name || '编辑配置';
+
+        providerName.value = provider.name || '';
+        apiUrl.value = provider.url || '';
+        apiKey.value = provider.key || '';
+        apiModel.value = provider.model || '';
+        systemPrompt.value = provider.systemPrompt || '';
+        customPrompt.value = provider.customPrompt || '';
+
+        const tokens = provider.maxTokens || 4000;
+        const temp = provider.temperature !== undefined ? provider.temperature : 0.7;
+        maxTokens.value = tokens;
+        maxTokensValue.textContent = tokens;
+        temperature.value = temp;
+        temperatureValue.textContent = temp;
+
+        deleteProviderBtn.style.display = providers.length > 1 ? 'flex' : 'none';
+        hideStatusMessage();
+
+        renderProviderList();
+    }
+
+    function activateProvider(id) {
+        activeProviderId = id;
+        saveProviders();
+        renderProviderList();
+        showToast('已切换到该配置', 'success');
+    }
+
+    function addNewProvider() {
         const newProvider = {
             id: generateId(),
             name: '新配置 ' + (providers.length + 1),
             url: '',
             key: '',
             model: '',
-            prompt: PROMPT_TEMPLATES.template3.custom,
-            systemPrompt: PROMPT_TEMPLATES.template3.system,
+            systemPrompt: '',
+            customPrompt: '',
             maxTokens: 4000,
             temperature: 0.7
         };
         providers.push(newProvider);
 
-        // Auto-activate if first
         if (providers.length === 1) {
             activeProviderId = newProvider.id;
         }
@@ -228,139 +338,103 @@ document.addEventListener('DOMContentLoaded', () => {
         saveProviders();
         editProvider(newProvider.id);
         renderProviderList();
-    });
-
-    // Edit provider
-    function editProvider(id) {
-        editingProviderId = id;
-        const provider = providers.find(p => p.id === id);
-        if (!provider) return;
-
-        emptyState.style.display = 'none';
-        configForm.style.display = 'block';
-        configTitle.textContent = provider.name || '编辑配置';
-
-        // 基础配置
-        providerNameInput.value = provider.name || '';
-        apiUrlInput.value = provider.url || '';
-        apiKeyInput.value = provider.key || '';
-        apiModelInput.value = provider.model || '';
-
-        // Prompt 设置
-        systemPromptInput.value = provider.systemPrompt || '';
-        customPromptInput.value = provider.prompt || '';
-
-        let matchedTemplate = "";
-        for (const [key, tpl] of Object.entries(PROMPT_TEMPLATES)) {
-            if (provider.systemPrompt === tpl.system && provider.prompt === tpl.custom) {
-                matchedTemplate = key;
-                break;
-            }
-        }
-        promptTemplateSelector.value = matchedTemplate;
-
-        // 高级参数
-        const maxTokens = provider.maxTokens || 4000;
-        const temperature = provider.temperature !== undefined ? provider.temperature : 0.7;
-        maxTokensInput.value = maxTokens;
-        maxTokensValue.textContent = maxTokens;
-        temperatureInput.value = temperature;
-        temperatureValue.textContent = temperature;
-
-        renderProviderList();
+        showToast('已创建新配置', 'success');
     }
 
-    // Activate provider (set as current)
-    function activateProvider(id) {
-        activeProviderId = id;
-        saveProviders();
-        renderProviderList();
-        showStatus('已切换到该配置', 'success');
-    }
-
-    // Delete provider
-    function deleteProvider(id) {
-        if (!confirm('确定要删除这个配置吗？')) return;
-
-        providers = providers.filter(p => p.id !== id);
-
-        if (activeProviderId === id) {
-            activeProviderId = providers.length > 0 ? providers[0].id : null;
-        }
-
-        if (editingProviderId === id) {
-            editingProviderId = providers.length > 0 ? providers[0].id : null;
-        }
-
-        saveProviders();
-        renderProviderList();
-
-        if (providers.length === 0) {
-            emptyState.style.display = 'block';
-            configForm.style.display = 'none';
-        } else if (editingProviderId) {
-            editProvider(editingProviderId);
-        }
-    }
-
-    // Save current editing provider
-    saveBtn.addEventListener('click', () => {
+    function saveCurrentProvider() {
         if (!editingProviderId) return;
 
         const provider = providers.find(p => p.id === editingProviderId);
         if (!provider) return;
 
-        // 基础配置
-        provider.name = providerNameInput.value.trim() || '未命名';
-        provider.url = apiUrlInput.value.trim();
-        provider.key = apiKeyInput.value.trim();
-        provider.model = apiModelInput.value.trim();
+        provider.name = providerName.value.trim() || '未命名';
+        provider.url = apiUrl.value.trim();
+        provider.key = apiKey.value.trim();
+        provider.model = apiModel.value.trim();
+        provider.systemPrompt = systemPrompt.value.trim();
+        provider.customPrompt = customPrompt.value.trim();
+        provider.maxTokens = parseInt(maxTokens.value, 10) || 4000;
+        provider.temperature = parseFloat(temperature.value) || 0.7;
 
-        // Prompt 设置
-        provider.systemPrompt = systemPromptInput.value.trim();
-        provider.prompt = customPromptInput.value.trim();
-
-        // 高级参数
-        const parsedMaxTokens = parseInt(maxTokensInput.value, 10);
-        const parsedTemperature = parseFloat(temperatureInput.value);
-        provider.maxTokens = Number.isFinite(parsedMaxTokens) ? parsedMaxTokens : 4000;
-        provider.temperature = Number.isFinite(parsedTemperature) ? parsedTemperature : 0.7;
-
-        configTitle.textContent = provider.name;
+        configEditTitle.textContent = provider.name;
         saveProviders();
         renderProviderList();
-        showStatus('配置已保存', 'success');
-    });
+        showStatusMessage('配置已保存', 'success');
+        showToast('配置已保存', 'success');
+    }
 
-    // Toggle password visibility
-    showKeyCheckbox.addEventListener('change', () => {
-        apiKeyInput.type = showKeyCheckbox.checked ? 'text' : 'password';
-    });
-
-    // Test connection
-    testBtn.addEventListener('click', () => {
-        const url = apiUrlInput.value.trim();
-        const key = apiKeyInput.value.trim();
-        const model = apiModelInput.value.trim();
-
-        if (!url || !key) {
-            showStatus('请先填写 API 地址和密钥', 'error');
+    function deleteCurrentProvider() {
+        if (!editingProviderId) return;
+        if (providers.length <= 1) {
+            showToast('至少需要保留一个配置', 'warning');
             return;
         }
 
-        statusMsg.style.display = 'none';
-        testBtn.textContent = '测试中...';
-        testBtn.style.opacity = '0.7';
+        showConfirm('删除配置', '确定要删除这个配置吗？此操作不可撤销。', () => {
+            providers = providers.filter(p => p.id !== editingProviderId);
+
+            if (activeProviderId === editingProviderId) {
+                activeProviderId = providers.length > 0 ? providers[0].id : null;
+            }
+
+            editingProviderId = providers.length > 0 ? providers[0].id : null;
+
+            saveProviders();
+            renderProviderList();
+
+            if (editingProviderId) {
+                editProvider(editingProviderId);
+            }
+
+            showToast('配置已删除', 'success');
+        });
+    }
+
+    function showStatusMessage(text, type) {
+        providerStatusMsg.textContent = text;
+        providerStatusMsg.className = 'status-message ' + type;
+        providerStatusMsg.style.display = 'block';
+    }
+
+    function hideStatusMessage() {
+        providerStatusMsg.style.display = 'none';
+    }
+
+    // ===== 连接测试 =====
+    function testConnection() {
+        const url = apiUrl.value.trim();
+        const key = apiKey.value.trim();
+        const model = apiModel.value.trim();
+
+        if (!url || !key) {
+            showStatusMessage('请先填写 API 地址和密钥', 'error');
+            return;
+        }
+
+        hideStatusMessage();
+        testConnectionBtn.disabled = true;
+        testConnectionBtn.innerHTML = `
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spinner">
+                <circle cx="12" cy="12" r="10"></circle>
+            </svg>
+            测试中...
+        `;
 
         chrome.runtime.sendMessage({
             action: 'testConnection',
             config: { url, key, model }
         }, (response) => {
-            testBtn.textContent = '连接测试';
-            testBtn.style.opacity = '1';
+            testConnectionBtn.disabled = false;
+            testConnectionBtn.innerHTML = `
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                连接测试
+            `;
 
             if (chrome.runtime.lastError) {
-                showStatus(`通信错误: ${chrome.runtime.lastError.message}`, 'error');
+                showStatusMessage(`通信错误: ${chrome.runtime.lastError.message}`, 'error');
                 return;
             }
 
@@ -368,71 +442,387 @@ document.addEventListener('DOMContentLoaded', () => {
                 const latency = response.latency || 0;
                 let msg = `连接成功！延迟: ${latency}ms`;
 
-                // Check if AI actually replied something
                 if (response.aiConnectionContent && response.aiConnectionContent.trim().length > 0) {
                     if (response.aiConnectionContent.startsWith('RAW:')) {
-                        // 解析失败，显示原始数据片段
-                        msg += ` (格式异常: ${response.aiConnectionContent.substring(5, 1000)}...)`;
-                    } else {
-                        // msg += ' (AI回复正常)'; // 正常时不显示
+                        msg += ` (格式异常)`;
                     }
                 } else {
                     msg += ' (AI无回复内容)';
                 }
 
-                showStatus(msg, 'success');
+                showStatusMessage(msg, 'success');
             } else {
                 let errorDetails = (response && (response.data || response.error)) || 'Unknown Error';
                 try {
                     const json = JSON.parse(errorDetails);
                     errorDetails = JSON.stringify(json, null, 2);
-                } catch (e) { }
+                } catch (e) {}
                 if (errorDetails.length > 300) errorDetails = errorDetails.substring(0, 300) + '...';
-                showStatus(`连接失败: ${errorDetails}`, 'error');
+                showStatusMessage(`连接失败: ${errorDetails}`, 'error');
             }
         });
-    });
+    }
 
-    // Navigation
+    // ===== 提示词模板管理 =====
+    function loadTemplates() {
+        chrome.storage.local.get(['promptTemplates', 'activeTemplateId'], (result) => {
+            templates = result.promptTemplates || [];
+            activeTemplateId = result.activeTemplateId || null;
+
+            if (templates.length === 0) {
+                templates = DEFAULT_TEMPLATES.map(t => ({ ...t, id: generateId() }));
+                activeTemplateId = templates[0].id;
+                saveTemplates();
+            }
+
+            renderTemplates();
+        });
+    }
+
+    function saveTemplates() {
+        chrome.storage.local.set({
+            promptTemplates: templates,
+            activeTemplateId: activeTemplateId
+        });
+    }
+
+    function renderTemplates() {
+        templatesGrid.innerHTML = '';
+
+        templates.forEach(template => {
+            const card = document.createElement('div');
+            card.className = 'template-card' + (activeTemplateId === template.id ? ' active' : '');
+            card.innerHTML = `
+                <div class="template-header">
+                    <div class="template-name">${template.name || '未命名'}</div>
+                    <div class="template-actions">
+                        <button class="icon-btn edit-template" data-id="${template.id}" title="编辑">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                        </button>
+                        <button class="icon-btn delete-template" data-id="${template.id}" title="删除">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="template-preview">${template.userPrompt ? escapeHtml(template.userPrompt.substring(0, 150)) + '...' : '无内容'}</div>
+                <span class="template-badge">${activeTemplateId === template.id ? '当前使用' : '点击激活'}</span>
+            `;
+
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('.edit-template') || e.target.closest('.delete-template')) return;
+                activateTemplate(template.id);
+            });
+
+            card.querySelector('.edit-template').addEventListener('click', (e) => {
+                e.stopPropagation();
+                openTemplateEditor(template.id);
+            });
+
+            card.querySelector('.delete-template').addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteTemplate(template.id);
+            });
+
+            templatesGrid.appendChild(card);
+        });
+    }
+
+    function activateTemplate(id) {
+        activeTemplateId = id;
+        saveTemplates();
+        renderTemplates();
+        showToast('已切换到该模板', 'success');
+    }
+
+    function openTemplateEditor(id = null) {
+        editingTemplateId = id;
+
+        if (id) {
+            const template = templates.find(t => t.id === id);
+            if (template) {
+                templateModalTitle.textContent = '编辑模板';
+                templateNameInput.value = template.name || '';
+                templateSystemInput.value = template.systemPrompt || '';
+                templateUserInput.value = template.userPrompt || '';
+            }
+        } else {
+            templateModalTitle.textContent = '新建模板';
+            templateNameInput.value = '';
+            templateSystemInput.value = '';
+            templateUserInput.value = '';
+        }
+
+        templateModalOverlay.classList.add('show');
+    }
+
+    function saveTemplate() {
+        const name = templateNameInput.value.trim();
+        if (!name) {
+            showToast('请输入模板名称', 'warning');
+            return;
+        }
+
+        if (editingTemplateId) {
+            const template = templates.find(t => t.id === editingTemplateId);
+            if (template) {
+                template.name = name;
+                template.systemPrompt = templateSystemInput.value.trim();
+                template.userPrompt = templateUserInput.value.trim();
+            }
+        } else {
+            const newTemplate = {
+                id: generateId(),
+                name: name,
+                systemPrompt: templateSystemInput.value.trim(),
+                userPrompt: templateUserInput.value.trim()
+            };
+            templates.push(newTemplate);
+            if (!activeTemplateId) {
+                activeTemplateId = newTemplate.id;
+            }
+        }
+
+        saveTemplates();
+        closeTemplateEditor();
+        renderTemplates();
+        showToast('模板已保存', 'success');
+    }
+
+    function closeTemplateEditor() {
+        templateModalOverlay.classList.remove('show');
+        editingTemplateId = null;
+    }
+
+    function deleteTemplate(id) {
+        if (templates.length <= 1) {
+            showToast('至少需要保留一个模板', 'warning');
+            return;
+        }
+
+        showConfirm('删除模板', '确定要删除这个模板吗？此操作不可撤销。', () => {
+            templates = templates.filter(t => t.id !== id);
+
+            if (activeTemplateId === id) {
+                activeTemplateId = templates.length > 0 ? templates[0].id : null;
+            }
+
+            saveTemplates();
+            renderTemplates();
+            showToast('模板已删除', 'success');
+        });
+    }
+
+    // ===== 常规设置 =====
+    function loadGeneralSettings() {
+        chrome.storage.local.get(['debugMode', 'autoSummarize', 'languagePriority'], (result) => {
+            debugModeToggle.checked = result.debugMode || false;
+            autoSummarizeToggle.checked = result.autoSummarize !== false;
+            if (result.languagePriority) {
+                languagePriority.value = result.languagePriority;
+            }
+        });
+    }
+
+    function saveGeneralSettings() {
+        chrome.storage.local.set({
+            debugMode: debugModeToggle.checked,
+            autoSummarize: autoSummarizeToggle.checked,
+            languagePriority: languagePriority.value
+        });
+    }
+
+    // ===== 备份与恢复 =====
+    function exportConfig() {
+        chrome.storage.local.get(null, (allData) => {
+            const exportData = {
+                version: '1.0',
+                exportDate: new Date().toISOString(),
+                aiProviders: allData.aiProviders || [],
+                activeProviderId: allData.activeProviderId || null,
+                promptTemplates: allData.promptTemplates || [],
+                activeTemplateId: allData.activeTemplateId || null,
+                debugMode: allData.debugMode || false,
+                autoSummarize: allData.autoSummarize !== false,
+                languagePriority: allData.languagePriority || 'zh'
+            };
+
+            const blob = new Blob(['\ufeff', JSON.stringify(exportData, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `subtitle-config-backup-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('配置已导出', 'success');
+        });
+    }
+
+    function importConfig(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                let content = e.target.result;
+                if (content.startsWith('\ufeff')) {
+                    content = content.substring(1);
+                }
+                const data = JSON.parse(content);
+
+                if (!data.aiProviders || !Array.isArray(data.aiProviders)) {
+                    throw new Error('无效的备份文件格式');
+                }
+
+                showConfirm('导入配置', '导入将覆盖现有配置，确定继续吗？', () => {
+                    const toSave = {};
+
+                    if (data.aiProviders) {
+                        toSave.aiProviders = data.aiProviders;
+                    }
+                    if (data.activeProviderId) {
+                        toSave.activeProviderId = data.activeProviderId;
+                    }
+                    if (data.promptTemplates) {
+                        toSave.promptTemplates = data.promptTemplates;
+                    }
+                    if (data.activeTemplateId) {
+                        toSave.activeTemplateId = data.activeTemplateId;
+                    }
+                    if (data.debugMode !== undefined) {
+                        toSave.debugMode = data.debugMode;
+                    }
+                    if (data.autoSummarize !== undefined) {
+                        toSave.autoSummarize = data.autoSummarize;
+                    }
+                    if (data.languagePriority) {
+                        toSave.languagePriority = data.languagePriority;
+                    }
+
+                    chrome.storage.local.set(toSave, () => {
+                        loadProviders();
+                        loadTemplates();
+                        loadGeneralSettings();
+                        showToast('配置已导入', 'success');
+                    });
+                });
+            } catch (error) {
+                showToast('导入失败：无效的备份文件', 'error');
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function resetAllConfig() {
+        showConfirm('重置所有配置', '此操作将清除所有配置数据，恢复到初始状态。确定继续吗？', () => {
+            chrome.storage.local.clear(() => {
+                providers = [];
+                activeProviderId = null;
+                editingProviderId = null;
+                templates = [];
+                activeTemplateId = null;
+
+                loadProviders();
+                loadTemplates();
+                loadGeneralSettings();
+
+                showToast('配置已重置', 'success');
+            });
+        });
+    }
+
+    // ===== 事件监听 =====
+    themeToggleBtn.addEventListener('click', toggleTheme);
+
     navItems.forEach(item => {
         item.addEventListener('click', () => {
-            navItems.forEach(n => n.classList.remove('active'));
-            item.classList.add('active');
-
-            const page = item.dataset.page;
-            pageSettings.style.display = page === 'settings' ? 'flex' : 'none';
-            pageAbout.style.display = page === 'about' ? 'block' : 'none';
-            if (pageGeneral) pageGeneral.style.display = page === 'general' ? 'block' : 'none';
-
-            if (page === 'about') loadReadme();
+            switchPage(item.dataset.page);
         });
     });
 
-    // Load README
-    async function loadReadme() {
-        if (readmeContent.dataset.loaded) return;
-        try {
-            const response = await fetch(chrome.runtime.getURL('README.md'));
-            const text = await response.text();
-            readmeContent.innerHTML = markdownToHtml(text);
-            readmeContent.dataset.loaded = 'true';
-        } catch (e) {
-            readmeContent.innerHTML = '<p style="color: #999;">无法加载 README 文件</p>';
+    addProviderBtn.addEventListener('click', addNewProvider);
+    saveProviderBtn.addEventListener('click', saveCurrentProvider);
+    deleteProviderBtn.addEventListener('click', deleteCurrentProvider);
+    testConnectionBtn.addEventListener('click', testConnection);
+
+    toggleKeyVisibility.addEventListener('click', () => {
+        const isPassword = apiKey.type === 'password';
+        apiKey.type = isPassword ? 'text' : 'password';
+        toggleKeyVisibility.classList.toggle('showing', !isPassword);
+    });
+
+    maxTokens.addEventListener('input', () => {
+        maxTokensValue.textContent = maxTokens.value;
+    });
+
+    temperature.addEventListener('input', () => {
+        temperatureValue.textContent = temperature.value;
+    });
+
+    promptCollapsible.addEventListener('click', () => {
+        promptCollapsible.classList.toggle('open');
+    });
+
+    advancedCollapsible.addEventListener('click', () => {
+        advancedCollapsible.classList.toggle('open');
+    });
+
+    addTemplateBtn.addEventListener('click', () => openTemplateEditor(null));
+    templateModalClose.addEventListener('click', closeTemplateEditor);
+    templateModalCancel.addEventListener('click', closeTemplateEditor);
+    templateModalSave.addEventListener('click', saveTemplate);
+
+    confirmCancel.addEventListener('click', hideConfirm);
+    confirmConfirm.addEventListener('click', () => {
+        if (confirmCallback) {
+            confirmCallback();
         }
-    }
-
-    // markdownToHtml 函数已移至 utils.js 公共模块
-
-    function showStatus(text, type) {
-        statusMsg.textContent = text;
-        statusMsg.className = 'status-msg ' + (type === 'success' ? 'status-success' : 'status-error');
-        statusMsg.style.display = 'block';
-
-        if (type === 'success') {
-            // setTimeout(() => statusMsg.style.display = 'none', 3000);
+        hideConfirm();
+    });
+    confirmModalOverlay.addEventListener('click', (e) => {
+        if (e.target === confirmModalOverlay) {
+            hideConfirm();
         }
-    }
+    });
 
-    // Initialize
+    debugModeToggle.addEventListener('change', saveGeneralSettings);
+    autoSummarizeToggle.addEventListener('change', saveGeneralSettings);
+    languagePriority.addEventListener('change', saveGeneralSettings);
+
+    exportBtn.addEventListener('click', exportConfig);
+    importBtn.addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            importConfig(file);
+            importFileInput.value = '';
+        }
+    });
+    resetBtn.addEventListener('click', resetAllConfig);
+
+    templateModalOverlay.addEventListener('click', (e) => {
+        if (e.target === templateModalOverlay) {
+            closeTemplateEditor();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            hideConfirm();
+            closeTemplateEditor();
+        }
+    });
+
+    // ===== 初始化 =====
+    initTheme();
     loadProviders();
+    loadTemplates();
+    loadGeneralSettings();
+    switchPage('providers');
 });
