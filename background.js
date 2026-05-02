@@ -5,6 +5,185 @@ const MAX_SUBTITLES_PER_TAB = 20;
 const SUBTITLE_STORAGE_PREFIX = 'subtitles_';
 const SUMMARY_STORAGE_PREFIX = 'summary_';
 
+// 网络请求配置
+const NETWORK_CONFIG = {
+    timeout: 120000,
+    retryCount: 0,
+    retryDelay: 1000
+};
+
+// 错误消息映射
+const ERROR_MESSAGES = {
+    network: '网络连接失败，请检查网络连接后重试',
+    timeout: '请求超时，服务器响应较慢，请稍后重试',
+    unauthorized: 'API Key 无效或已过期，请检查配置',
+    quota_exceeded: 'API 额度已用完，请检查账户余额',
+    invalid_model: '模型名称无效，请检查模型配置',
+    invalid_url: 'API 地址无效，请检查地址配置',
+    server_error: '服务器内部错误，请稍后重试',
+    unknown: '请求失败，请检查配置后重试'
+};
+
+// 创建带超时的 fetch 包装器
+async function fetchWithTimeout(url, options, timeout = NETWORK_CONFIG.timeout) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeout);
+    
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        clearTimeout(id);
+        return response;
+    } catch (error) {
+        clearTimeout(id);
+        throw error;
+    }
+}
+
+// 解析和格式化错误消息
+function parseError(error, response = null) {
+    let errorType = 'unknown';
+    let details = '';
+    
+    if (error.name === 'AbortError') {
+        errorType = 'timeout';
+    } else if (error.message.includes('Failed to fetch') || 
+               error.message.includes('NetworkError') ||
+               error.message.includes('net::')) {
+        errorType = 'network';
+    }
+    
+    if (response) {
+        switch (response.status) {
+            case 401:
+                errorType = 'unauthorized';
+                break;
+            case 403:
+                errorType = 'quota_exceeded';
+                break;
+            case 404:
+                errorType = 'invalid_url';
+                break;
+            case 429:
+                errorType = 'quota_exceeded';
+                details = '请求过于频繁';
+                break;
+            case 500:
+            case 502:
+            case 503:
+            case 504:
+                errorType = 'server_error';
+                break;
+        }
+    }
+    
+    return {
+        type: errorType,
+        message: ERROR_MESSAGES[errorType] || ERROR_MESSAGES.unknown,
+        details: details || error.message,
+        status: response?.status || 0
+    };
+}
+
+// 获取调试模式状态
+function isDebugMode() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get(['debugMode'], (result) => {
+            resolve(result.debugMode || false);
+        });
+    });
+}
+
+// 执行连接测试（async 函数）
+async function performConnectionTest(config) {
+    const { url, key, model } = config;
+
+    let baseUrl = url.replace(/\/+$/, '');
+    let endpoint = '';
+    if (baseUrl.endsWith('/chat/completions')) {
+        endpoint = baseUrl;
+    } else {
+        endpoint = `${baseUrl}/chat/completions`;
+    }
+
+    const startTime = Date.now();
+    try {
+        const response = await fetchWithTimeout(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${key}`
+            },
+            body: JSON.stringify({
+                model: model || 'gpt-3.5-turbo',
+                messages: [{ role: 'user', content: 'Hi' }],
+                max_tokens: 5
+            })
+        }, 30000);
+
+        const endTime = Date.now();
+        const latency = endTime - startTime;
+        const data = await response.text();
+
+        let aiContent = "";
+        try {
+            const json = JSON.parse(data);
+            if (json.choices && json.choices[0]) {
+                if (json.choices[0].message) {
+                    aiContent = json.choices[0].message.content || json.choices[0].message.reasoning_content;
+                } else if (json.choices[0].text) {
+                    aiContent = json.choices[0].text;
+                } else if (json.choices[0].delta) {
+                    aiContent = json.choices[0].delta.content || json.choices[0].delta.reasoning_content;
+                }
+            }
+            if (!aiContent && json.content && Array.isArray(json.content)) {
+                aiContent = json.content[0].text;
+            }
+        } catch (e) {}
+
+        if (!aiContent && data) {
+            aiContent = "RAW: " + data.substring(0, 100).replace(/\n/g, ' ');
+        }
+
+        if (!response.ok) {
+            const errorInfo = parseError(new Error(`HTTP ${response.status}`), response);
+            return {
+                success: false,
+                status: response.status,
+                statusText: response.statusText,
+                latency: latency,
+                error: errorInfo.message,
+                errorType: errorInfo.type,
+                details: errorInfo.details,
+                aiConnectionContent: aiContent,
+                data: data
+            };
+        } else {
+            return {
+                success: true,
+                status: response.status,
+                statusText: response.statusText,
+                latency: latency,
+                aiConnectionContent: aiContent,
+                data: data
+            };
+        }
+    } catch (error) {
+        const errorInfo = parseError(error);
+        console.error('[Background] 连接测试失败:', errorInfo);
+        return {
+            success: false,
+            error: errorInfo.message,
+            errorType: errorInfo.type,
+            details: errorInfo.details,
+            status: errorInfo.status
+        };
+    }
+}
+
 function toStorageSubtitleItem(subtitle) {
     const safeSubtitle = subtitle && typeof subtitle === 'object' ? subtitle : {};
     return {
@@ -211,79 +390,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     // 2. AI Connection Test Proxy
     if (message.action === 'testConnection') {
-        const { url, key, model } = message.config;
-
-        let baseUrl = url.replace(/\/+$/, '');
-        let endpoint = '';
-        if (baseUrl.endsWith('/chat/completions')) {
-            endpoint = baseUrl;
-        } else {
-            endpoint = `${baseUrl}/chat/completions`;
-        }
-
-        const startTime = Date.now();
-        fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`
-            },
-            body: JSON.stringify({
-                model: model || 'gpt-3.5-turbo',
-                messages: [{ role: 'user', content: 'Hi' }],
-                max_tokens: 5
-            })
-        })
-            .then(async (response) => {
-                const endTime = Date.now();
-                const latency = endTime - startTime;
-                const data = await response.text();
-
-                // Try to check content validity (simplistic check)
-                let aiContent = "";
-                try {
-                    const json = JSON.parse(data);
-                    // Standard OpenAI / DeepSeek
-                    if (json.choices && json.choices[0]) {
-                        if (json.choices[0].message) {
-                            // 优先读取 content，如果是思维链模型可能 content 为空但有 reasoning_content
-                            aiContent = json.choices[0].message.content || json.choices[0].message.reasoning_content;
-                        } else if (json.choices[0].text) {
-                            // Legacy completion
-                            aiContent = json.choices[0].text;
-                        } else if (json.choices[0].delta) {
-                            // Stream chunk (unlikely but possible)
-                            aiContent = json.choices[0].delta.content || json.choices[0].delta.reasoning_content;
-                        }
-                    }
-                    // Anthropic / Claude (top level content)
-                    if (!aiContent && json.content && Array.isArray(json.content)) {
-                        aiContent = json.content[0].text;
-                    }
-                    // OTHERS?
-                } catch (e) {
-                    // Not JSON?
-                }
-
-                // If still empty, maybe capture a snippet of data to see why
-                if (!aiContent && data) {
-                    // 截取前100个字符作为调试信息
-                    aiContent = "RAW: " + data.substring(0, 100).replace(/\n/g, ' ');
-                }
-
-                sendResponse({
-                    success: response.ok,
-                    status: response.status,
-                    statusText: response.statusText,
-                    latency: latency,
-                    aiConnectionContent: aiContent,
-                    data: data
-                });
-            })
-            .catch(error => {
-                sendResponse({ success: false, error: error.message });
-            });
-
+        performConnectionTest(message.config).then((result) => {
+            sendResponse(result);
+        });
         return true; // Keep channel open for async response
     }
 
@@ -348,30 +457,32 @@ chrome.runtime.onConnect.addListener((port) => {
                     });
                 }
 
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${config.key}`
-                    },
-                    body: JSON.stringify({
-                        model: config.model || 'gpt-3.5-turbo',
-                        messages: [
-                            { role: 'system', content: systemPrompt },
-                            { role: 'user', content: userPrompt }
-                        ],
-                        max_tokens: maxTokens,
-                        temperature: temperature,
-                        stream: true // Enable streaming
-                    })
-                });
-
-                if (!response.ok) {
-                    const errorText = await response.text();
+                let response;
+                try {
+                    response = await fetchWithTimeout(endpoint, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${config.key}`
+                        },
+                        body: JSON.stringify({
+                            model: config.model || 'gpt-3.5-turbo',
+                            messages: [
+                                { role: 'system', content: systemPrompt },
+                                { role: 'user', content: userPrompt }
+                            ],
+                            max_tokens: maxTokens,
+                            temperature: temperature,
+                            stream: true
+                        })
+                    });
+                } catch (fetchError) {
+                    const errorInfo = parseError(fetchError);
+                    console.error('[Background] Fetch Error:', errorInfo);
                     if (safeTabId !== null) {
                         updateSummaryState(safeTabId, {
                             status: 'error',
-                            error: `API Error ${response.status}: ${errorText}`,
+                            error: errorInfo.message,
                             subtitleUrl: subtitleUrl || '',
                             providerId: config.id || '',
                             title: title || '',
@@ -379,7 +490,52 @@ chrome.runtime.onConnect.addListener((port) => {
                         });
                     }
                     if (!isDisconnected) {
-                        port.postMessage({ type: 'error', error: `API Error ${response.status}: ${errorText}` });
+                        port.postMessage({ 
+                            type: 'error', 
+                            error: errorInfo.message,
+                            errorType: errorInfo.type,
+                            details: errorInfo.details
+                        });
+                    }
+                    return;
+                }
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    const errorInfo = parseError(new Error(`HTTP ${response.status}`), response);
+                    
+                    let detailedError = errorInfo.message;
+                    try {
+                        const errorJson = JSON.parse(errorText);
+                        if (errorJson.error) {
+                            if (errorJson.error.message) {
+                                detailedError = errorJson.error.message;
+                            }
+                        }
+                    } catch (e) {}
+                    
+                    console.error('[Background] API Error:', {
+                        status: response.status,
+                        error: detailedError
+                    });
+                    
+                    if (safeTabId !== null) {
+                        updateSummaryState(safeTabId, {
+                            status: 'error',
+                            error: detailedError,
+                            subtitleUrl: subtitleUrl || '',
+                            providerId: config.id || '',
+                            title: title || '',
+                            lang: lang || ''
+                        });
+                    }
+                    if (!isDisconnected) {
+                        port.postMessage({ 
+                            type: 'error', 
+                            error: detailedError,
+                            errorType: errorInfo.type,
+                            status: response.status
+                        });
                     }
                     return;
                 }
@@ -491,11 +647,15 @@ chrome.runtime.onConnect.addListener((port) => {
                 }
 
             } catch (error) {
-                console.error('[Background] Stream Error:', error);
+                const errorInfo = parseError(error);
+                console.error('[Background] Stream Error:', errorInfo);
+                
+                const errorMessage = errorInfo.message || '请求失败，请重试';
+                
                 if (safeTabId !== null) {
                     updateSummaryState(safeTabId, {
                         status: 'error',
-                        error: error.message,
+                        error: errorMessage,
                         subtitleUrl: subtitleUrl || '',
                         providerId: config.id || '',
                         title: title || '',
@@ -503,7 +663,13 @@ chrome.runtime.onConnect.addListener((port) => {
                     });
                 }
                 if (!isDisconnected) {
-                    port.postMessage({ type: 'error', error: error.message });
+                    port.postMessage({ 
+                        type: 'error', 
+                        error: errorMessage,
+                        errorType: errorInfo.type,
+                        details: errorInfo.details,
+                        status: errorInfo.status
+                    });
                 }
             }
         }
